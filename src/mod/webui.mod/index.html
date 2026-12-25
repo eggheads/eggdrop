@@ -9,7 +9,10 @@ avoid off-topic discussions)
 <html lang="en" style="height: 100%">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
     <title>Eggdrop</title>
   </head>
   <!--gruvbox colors-->
@@ -20,11 +23,41 @@ avoid off-topic discussions)
       display: grid;
       grid-template-rows: 1fr auto;
       height: 100%;
+      height: 100dvh;
       margin: 0px;
     "
   >
-    <pre id="out" style="overflow: auto"></pre>
-    <input id="input" type="text" autofocus style="width: 100%" />
+    <pre
+      id="out"
+      style="
+        margin: 0px;
+        min-height: 0px;
+        overflow: auto;
+        overflow-wrap: anywhere;
+      "
+    ></pre>
+    <div style="display: flex">
+      <input
+        id="input"
+        type="text"
+        autofocus
+        autocapitalize="off"
+        autocomplete="off"
+        autocorrect="off"
+        enterkeyhint="send"
+        spellcheck="false"
+        style="flex: 1; font-size: 16px; min-width: 0px"
+      />
+      <button
+        type="button"
+        onclick="
+          out.style.whiteSpace = out.style.whiteSpace ? '' : 'pre-wrap';
+          input.focus();
+        "
+      >
+        Wrap
+      </button>
+    </div>
     <script>
       "use strict";
       const WS_ECHO_ON = "\x01";
@@ -55,7 +88,7 @@ avoid off-topic discussions)
         }
       });
       ws.addEventListener("close", (event) => {
-        input.remove();
+        input.parentNode.remove();
         out.append("Connection closed by foreign host.");
         out.scrollTop = out.scrollHeight;
       });
