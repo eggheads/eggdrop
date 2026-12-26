@@ -171,7 +171,7 @@ static int tcl_dccbroadcast STDVAR
 static int tcl_hand2idx STDVAR
 {
   int i;
-  char s[11];
+  char s[21];
 
   BADARGS(2, 2, " handle");
 

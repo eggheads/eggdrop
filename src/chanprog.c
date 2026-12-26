@@ -524,8 +524,9 @@ char * add_timer(tcl_timer_t ** stack, int elapse, int count,
                         char *cmd, char *name, unsigned long prev_id)
 {
   tcl_timer_t *old = (*stack);
-  char stringid[8];
+  char stringid[21];
   unsigned int ret;
+  size_t l;
 
   *stack = nmalloc(sizeof **stack);
   (*stack)->next = old;
@@ -550,8 +551,9 @@ char * add_timer(tcl_timer_t ** stack, int elapse, int count,
       remove_timer_from_list(stack);
       return NULL;
     }
-    (*stack)->name = nmalloc(strlen(stringid) + 6); /* 6 = strlen of "timer" + null */
-    snprintf((*stack)->name, (strlen(stringid) + 6), "timer%s", stringid);
+    l = snprintf(NULL, 0, "timer%s", stringid);
+    (*stack)->name = nmalloc(l + 1);
+    sprintf((*stack)->name, "timer%s", stringid);
   }
   return (*stack)->name;
 }
