@@ -1223,6 +1223,22 @@ static void share_userfileq(int idx, char *par)
   }
 }
 
+/* Temporary share files go next to the userfile, not into the current
+ * directory: that may be read-only (e.g. eggdrop installed in /nix/store).
+ */
+static const char *share_dir(void)
+{
+  static char dir[PATH_MAX];
+  char *slash;
+
+  strlcpy(dir, userfile, sizeof dir);
+  if ((slash = strrchr(dir, '/')))
+    slash[1] = 0;
+  else
+    dir[0] = 0;
+  return dir;
+}
+
 /* us <ip> <port> <length>
  */
 static void share_ufsend(int idx, char *par)
@@ -1232,8 +1248,8 @@ static void share_ufsend(int idx, char *par)
   int i, sock;
   FILE *f;
 
-  snprintf(s, sizeof s, ".share.%s.%" PRId64 ".users", botnetnick,
-           (int64_t) now);
+  snprintf(s, sizeof s, "%s.share.%s.%" PRId64 ".users", share_dir(),
+           botnetnick, (int64_t) now);
   if (!(b_status(idx) & STAT_SHARE)) {
     dprintf(idx, "s e You didn't ask; you just started sending.\n");
     dprintf(idx, "s e Ask before sending the userfile.\n");
@@ -2046,8 +2062,8 @@ static void start_sending_users(int idx)
   struct chanset_t *cst;
 
   make_rand_str_from_chars(r, (sizeof r) - 1, CHARSET_LOWER_ALPHA);
-  snprintf(share_file, sizeof share_file, ".share.%s.%" PRId64 ".%s",
-           dcc[idx].nick, (int64_t) now, r);
+  snprintf(share_file, sizeof share_file, "%s.share.%s.%" PRId64 ".%s",
+           share_dir(), dcc[idx].nick, (int64_t) now, r);
   if (dcc[idx].u.bot->uff_flags & UFF_OVERRIDE) {
     debug1("NOTE: Sharing aggressively with %s, overriding its local bots.",
            dcc[idx].nick);
