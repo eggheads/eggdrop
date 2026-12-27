@@ -24,7 +24,9 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "src/mod/module.h"
 #include "server.mod/server.h"
 
@@ -107,7 +109,11 @@ static void ident_oidentd()
   FILE *fd;
   long filesize;
   char *data = NULL;
-  char path[PATH_MAX], line[256], buf[256], identstr[256];
+  char path[PATH_MAX], lockpath[PATH_MAX], tmppath[PATH_MAX];
+  char line[256], buf[256], identstr[256];
+  int lockfd = -1, ok;
+  mode_t mode = 0644;
+  struct stat st;
   char s[EGG_INET_ADDRSTRLEN];
   int ret, prevtime, servidx, i;
   socklen_t namelen;
@@ -124,6 +130,24 @@ static void ident_oidentd()
     putlog(LOG_MISC, "*", "Ident error: path too long.");
     return;
   }
+  if (snprintf(lockpath, sizeof lockpath, "%s.lock", path) >= sizeof lockpath ||
+      snprintf(tmppath, sizeof tmppath, "%s.%ld", path, (long) getpid()) >=
+      sizeof tmppath) {
+    putlog(LOG_MISC, "*", "Ident error: path too long.");
+    return;
+  }
+
+  /* Several bots sharing one HOME rewrite this file concurrently: serialize
+   * the read-modify-write with a lock file, and replace the file atomically
+   * (write a temp file, rename it) so oidentd never reads a partial file.
+   * Without a writable HOME, fall back to the old in-place rewrite. */
+  lockfd = open(lockpath, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+  if (lockfd < 0)
+    putlog(LOG_DEBUG, "*", "IDENT: open(%s): %s", lockpath, strerror(errno));
+  else if (flock(lockfd, LOCK_EX) < 0)
+    putlog(LOG_MISC, "*", "IDENT: flock(%s): %s", lockpath, strerror(errno));
+  if (stat(path, &st) == 0)
+    mode = st.st_mode & 07777;
   fd = fopen(path, "r");
   if (fd != NULL) {
     /* Calculate file size for buffer */
@@ -174,6 +198,8 @@ static void ident_oidentd()
     putlog(LOG_MISC, "*", "IDENT: Error could not find server socket");
     if (data)
       nfree(data);
+    if (lockfd >= 0)
+      close(lockfd);
     return;
   }
   namelen = sizeof ss;
@@ -181,7 +207,13 @@ static void ident_oidentd()
   if (ret) {
     putlog(LOG_DEBUG, "*", "IDENT: Error getting socket info for writing");
   }
-  fd = fopen(path, "w");
+  fd = (lockfd >= 0) ? fopen(tmppath, "w") : NULL;
+  if (fd != NULL)
+    fchmod(fileno(fd), mode); /* oidentd must be able to read it */
+  else {
+    tmppath[0] = 0;
+    fd = fopen(path, "w");
+  }
   if (fd != NULL) {
     if (data) {
       fprintf(fd, "%s", data);
@@ -203,13 +235,23 @@ static void ident_oidentd()
     } else {
       putlog(LOG_MISC, "*", "IDENT: Error writing oident.conf line");
     }
-    fclose(fd);
+    ok = !ferror(fd);
+    if (fclose(fd))
+      ok = 0;
+    if (tmppath[0]) {
+      if (!ok || rename(tmppath, path)) {
+        putlog(LOG_MISC, "*", "IDENT: Error replacing %s: %s", path, strerror(errno));
+        unlink(tmppath);
+      }
+    }
   } else {
     putlog(LOG_MISC, "*", "IDENT: Error opening oident.conf for writing");
   }
   if (data) {
     nfree(data);
   }
+  if (lockfd >= 0)
+    close(lockfd); /* releases the lock */
 }
 
 static void ident_builtin_on()
