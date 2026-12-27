@@ -404,6 +404,42 @@ int ssl_init()
   return 0;
 }
 
+
+/* Rebuild the SSL context after a rehash so that *new* connections use the
+ * current ssl-certificate / ssl-privatekey. Existing connections keep the
+ * context they were created with (OpenSSL reference-counts it). If the new
+ * files can't be loaded or don't match, the old context is kept: a broken
+ * key must not take the bot down (ssl_init() would call fatal()).
+ */
+void ssl_reload()
+{
+  SSL_CTX *old = ssl_ctx, *test;
+
+  if (!old || !tls_certfile[0] || !tls_keyfile[0])
+    return;
+  if (!(test = SSL_CTX_new(SSLv23_method())))
+    return;
+  if (SSL_CTX_use_certificate_chain_file(test, tls_certfile) != 1 ||
+      SSL_CTX_use_PrivateKey_file(test, tls_keyfile, SSL_FILETYPE_PEM) != 1 ||
+      SSL_CTX_check_private_key(test) != 1) {
+    putlog(LOG_MISC, "*", "TLS: rehash: cannot load %s / %s (%s), keeping the "
+           "current certificate", tls_certfile, tls_keyfile,
+           ERR_error_string(ERR_get_error(), NULL));
+    SSL_CTX_free(test);
+    return;
+  }
+  SSL_CTX_free(test);
+  ssl_ctx = NULL;
+  if (ssl_init()) {
+    putlog(LOG_MISC, "*", "TLS: rehash: reinitialization failed, keeping the "
+           "current certificate");
+    ssl_ctx = old;
+    return;
+  }
+  SSL_CTX_free(old);
+  putlog(LOG_MISC, "*", "TLS: rehash: reloaded certificate %s", tls_certfile);
+}
+
 /* Free the SSL CTX, clean up the mess */
 void ssl_cleanup()
 {

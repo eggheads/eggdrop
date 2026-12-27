@@ -836,8 +836,12 @@ static void mainloop(int toplevel)
     eggbusy = 0;
 
   if (do_restart) {
-    if (do_restart == -2)
+    if (do_restart == -2) {
       rehash();
+#ifdef TLS
+      ssl_reload(); /* new connections use the (possibly new) key/cert */
+#endif
+    }
     else if (!toplevel)
       return; /* Unwind to toplevel before restarting */
     else {

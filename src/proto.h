@@ -320,6 +320,7 @@ int readtclprog(char *fname);
 #ifdef TLS
 void verify_cert_expiry(int);
 void ssl_cleanup();
+void ssl_reload();
 int ssl_handshake(int, int, int, int, char *, IntFunc);
 char *ssl_fpconv(char *in, char *out);
 const char *ssl_getuid(int sock);
