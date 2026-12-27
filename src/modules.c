@@ -162,9 +162,9 @@ int (*rfc_toupper) (int) = _rfc_toupper;
 int (*rfc_tolower) (int) = _rfc_tolower;
 void (*dns_hostbyip) (sockname_t *) = core_dns_hostbyip;
 void (*dns_ipbyhost) (char *) = core_dns_ipbyhost;
-void (*webui_dcc_telnet_hostresolved) (int, int) = (void (*)(int, int)) null_func;
-size_t (*webui_frame) (char **, char *, size_t) = (size_t (*)(char **, char * ,size_t)) null_func;
-void (*webui_unframe) (int, char *, int *) = (void (*)(int, char *, int *)) null_func;
+void (*webui_dcc_telnet_hostresolved) (int, int) = (void (*)(int, int)) false_func;
+size_t (*webui_frame) (char **, char *, size_t) = (size_t (*)(char **, char * ,size_t)) false_func;
+int (*webui_unframe) (int, char *, int *) = (int (*)(int, char *, int *)) false_func;
 
 module_entry *module_list;
 dependancy *dependancy_list = NULL;
@@ -1101,7 +1101,7 @@ void add_hook(int hook_num, Function func)
       webui_frame = (size_t (*)(char **, char *, size_t)) func;
       break;
     case HOOK_WEBUI_UNFRAME:
-      webui_unframe = (void (*)(int, char *, int *)) func;
+      webui_unframe = (int (*)(int, char *, int *)) func;
       break;
     }
 }
@@ -1175,15 +1175,15 @@ void del_hook(int hook_num, Function func)
       break;
     case HOOK_DCC_TELNET_HOSTRESOLVED:
       if (webui_dcc_telnet_hostresolved == (void (*)(int, int)) func)
-        webui_dcc_telnet_hostresolved = (void (*)(int, int)) null_func;
+        webui_dcc_telnet_hostresolved = (void (*)(int, int)) false_func;
       break;
     case HOOK_WEBUI_FRAME:
       if (webui_frame == (size_t (*)(char **, char *, size_t)) func)
-        webui_frame = (size_t (*)(char**, char *, size_t)) null_func;
+        webui_frame = (size_t (*)(char**, char *, size_t)) false_func;
       break;
     case HOOK_WEBUI_UNFRAME:
-      if (webui_unframe == (void (*)(int, char *, int *)) func)
-        webui_unframe = (void (*)(int, char *, int *)) null_func;
+      if (webui_unframe == (int (*)(int, char *, int *)) func)
+        webui_unframe = (int (*)(int, char *, int *)) false_func;
       break;
     }
 }

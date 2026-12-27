@@ -482,21 +482,15 @@ static size_t webui_frame(char **dst, char *src, size_t len) {
   return len;
 }
 
-/* TODO: return error code ? */
-static void webui_unframe(int sock, char *buf, int *len)
+static int webui_unframe(int sock, char *buf, int *len)
 {
   int i;
   uint8_t *key, *payload;
   uint16_t status_code;
 
-  if (*len < 6) { /* TODO: better len check */
+  if (*len < 6)
+    goto bogus;
 
-    /* TODO: return error code ? */
-    putlog(LOG_MISC, "*", "WEBUI error: bogus WebSocket frame from sock %i", sock);
-    killsock(sock);
-    lostdcc(findanyidx(sock));
-    return;
-  }
   /* xor decrypt
    */
   key = (uint8_t *) buf;
@@ -504,9 +498,13 @@ static void webui_unframe(int sock, char *buf, int *len)
     key += 2;
     *len -= 6;
   } else if (key[1] == 0xfe) {
+    if (*len < 8)
+      goto bogus;
     key += 4;
     *len -= 8;
   } else {
+    if (*len < 14)
+      goto bogus;
     key += 10;
     *len -= 14;
   }
@@ -515,12 +513,20 @@ static void webui_unframe(int sock, char *buf, int *len)
     payload[i] = payload[i] ^ key[i % 4];
 
   if (buf[0] & 0x08) {
-    status_code = ntohs(*((uint16_t *) payload));
+    if (*len >= 2) {
+      uint16_t payload_aligned;
+      memcpy(&payload_aligned, payload, sizeof payload_aligned);
+      status_code = ntohs(payload_aligned);
+    } else if (*len == 0) {
+      status_code = 1005;
+    } else
+      goto bogus;
     putlog(LOG_MISC, "*", "WEBUI: connection closed by peer with status code %i%s sock %i",
-           status_code, status_code == 1001 ? " (Going Away)" : "", sock);
-    killsock(sock);
-    lostdcc(findanyidx(sock));
-    return;
+           status_code,
+           status_code == 1001 ? " (Going Away)" :
+             status_code == 1005 ? " (No Status Rcvd)" : "",
+           sock);
+    return -1;
   }
 
   memmove(buf, payload, *len);
@@ -528,6 +534,11 @@ static void webui_unframe(int sock, char *buf, int *len)
   /* so now we have to add \r\n here :/ */
   strcpy(buf + *len, "\r\n");
   *len+= 2;
+  return 0;
+
+bogus:
+  putlog(LOG_MISC, "*", "WEBUI error: bogus WebSocket frame from sock %i", sock);
+  return -1;
 }
 
 static char *webui_close(void)
