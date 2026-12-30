@@ -1,13 +1,14 @@
 """scripts/ques5.tcl, the channel web-page generator.
 
 `do_ques` rebuilds the page for every channel in `web_file` and re-arms its
-own timer as its last statement. It ends with a cleanup `unset` of the
-variables it used, so an `unset` that raises also stops the timer and the
-page is never refreshed again.
+own timer as its last statement, so any error before that also stops the
+timer and the page is never refreshed again.
 
+It used to end each channel with `unset nick file1 file2 dir fd1 fd2`.
 `nick` is only created by the `foreach nick [chanlist $chan]` loop, which
 is skipped while the bot is not on the channel (the "Oops" page), so that
-case used to fail with `can't unset "nick": no such variable`.
+case failed with `can't unset "nick": no such variable`. The cleanup is
+gone: those are all locals of the proc.
 """
 
 from __future__ import annotations
