@@ -333,7 +333,9 @@ proc do_ques {} {
     close $fd2
     if {$file1 != ""} {exec /bin/mv $dir$file1~new $dir$file1}
     if {$file2 != ""} {exec /bin/mv $dir$file2~new $dir$file2}
-    unset nick file1 file2 dir fd1 fd2
+    # nick only exists if the bot was on the channel and listed its members
+    unset -nocomplain nick
+    unset file1 file2 dir fd1 fd2
   }
 
   set web_timerid [timer $web_update do_ques]
